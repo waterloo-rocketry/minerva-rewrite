@@ -17,6 +17,23 @@ export function readEnvironmentVariable(name: string): string | undefined {
   return value === "" ? undefined : value;
 }
 
+// Socket mode doesn't check request signatures, so SLACK_SIGNING_SECRET is not required
+const requiredVariableNames = [
+  "SLACK_OAUTH_TOKEN",
+  "SLACK_APP_TOKEN",
+  "MINERVA_GOOGLE_SERVICE_ACCOUNT",
+  "MINERVA_GOOGLE_CALENDAR_ID",
+  "MINERVA_GOOGLE_IMPERSONATED_USER",
+];
+
+/**
+ * Lists the environment variables Minerva can't start without that are missing or blank.
+ * @returns The names of those variables, or an empty list if all of them are set.
+ */
+export function findMissingRequiredVariables(): string[] {
+  return requiredVariableNames.filter((name) => readEnvironmentVariable(name) === undefined);
+}
+
 export const environment = readEnvironmentVariable("NODE_ENV");
 export const slackBotToken = readEnvironmentVariable("SLACK_OAUTH_TOKEN");
 export const slackSigningSecret = readEnvironmentVariable("SLACK_SIGNING_SECRET");
