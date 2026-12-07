@@ -1,4 +1,4 @@
-import { JWT, OAuth2Client } from "google-auth-library";
+import { JWT } from "google-auth-library";
 
 // The service account reads and edits events as itself, so it needs no domain-wide delegation grant for this scope
 const calendarEventsScope = "https://www.googleapis.com/auth/calendar.events";
@@ -14,49 +14,26 @@ export interface MeetAuthConfig {
 }
 
 export interface GoogleAuthConfig {
-  /** The service account's JSON key. Preferred over the OAuth refresh token when set. */
+  /** The service account's JSON key. */
   serviceAccountKey?: string;
-  /** The calendar to read. Required with a service account, which has no primary calendar of its own to fall back to. */
+  /** The calendar shared with the service account. */
   calendarId?: string;
-  oauth: {
-    clientId?: string;
-    clientSecret?: string;
-    redirectUri?: string;
-    refreshToken?: string;
-  };
 }
 
 /**
- * Creates the credential used for Google Calendar: the service account when its key is configured, otherwise the
- * OAuth refresh token.
- * @param config The credentials available in the environment.
+ * Creates the credential used for Google Calendar: the service account acting as itself, which can read and edit
+ * events on the calendars shared with it.
+ * @param config The service account key and the calendar it reads.
  * @returns The credential to pass to the Google APIs.
- * @throws Error if the service account key is malformed or has no calendar ID to read. The key is never included in the message.
+ * @throws Error if the key or calendar ID is missing, or the key is malformed. The key is never included in the message.
  */
-export function createGoogleAuth(config: GoogleAuthConfig): OAuth2Client {
-  if (config.serviceAccountKey) {
-    return createServiceAccountAuth(config.serviceAccountKey, config.calendarId);
+export function createGoogleAuth(config: GoogleAuthConfig): JWT {
+  const { serviceAccountKey, calendarId } = config;
+  if (!serviceAccountKey) {
+    throw new Error("MINERVA_GOOGLE_SERVICE_ACCOUNT is required");
   }
-
-  const auth = new OAuth2Client({
-    clientId: config.oauth.clientId,
-    clientSecret: config.oauth.clientSecret,
-    redirectUri: config.oauth.redirectUri,
-  });
-  auth.setCredentials({ refresh_token: config.oauth.refreshToken });
-  return auth;
-}
-
-/**
- * Builds the credential for the service account acting as itself, which can read and edit events on the calendars shared with it.
- * @param serviceAccountKey The service account's JSON key.
- * @param calendarId The calendar shared with the service account.
- * @returns The service account credential.
- */
-function createServiceAccountAuth(serviceAccountKey: string, calendarId?: string): JWT {
-  // Without this the "primary" fallback would silently read the service account's own empty calendar
   if (!calendarId) {
-    throw new Error("MINERVA_GOOGLE_CALENDAR_ID is required when MINERVA_GOOGLE_SERVICE_ACCOUNT is set");
+    throw new Error("MINERVA_GOOGLE_CALENDAR_ID is required");
   }
 
   const { client_email, private_key } = parseServiceAccountKey(serviceAccountKey);
@@ -67,21 +44,16 @@ function createServiceAccountAuth(serviceAccountKey: string, calendarId?: string
  * Creates the credential for creating Google Meet meetings. Meet only accepts user credentials, so the service
  * account acts as the impersonated user through domain-wide delegation.
  * @param config The service account key and the user to act as.
- * @returns The credential, or undefined if neither is configured, in which case Minerva can't create meetings.
- * @throws Error if only one of the two is set, or the key is malformed. The key is never included in the message.
+ * @returns The credential.
+ * @throws Error if either value is missing, or the key is malformed. The key is never included in the message.
  */
-export function createMeetAuth(config: MeetAuthConfig): JWT | undefined {
+export function createMeetAuth(config: MeetAuthConfig): JWT {
   const { serviceAccountKey, impersonatedUser } = config;
-
-  // Setting only half of the pair is a misconfiguration; staying silent would hide it
-  if (serviceAccountKey && !impersonatedUser) {
-    throw new Error("MINERVA_GOOGLE_IMPERSONATED_USER is required when MINERVA_GOOGLE_SERVICE_ACCOUNT is set");
+  if (!serviceAccountKey) {
+    throw new Error("MINERVA_GOOGLE_SERVICE_ACCOUNT is required");
   }
-  if (impersonatedUser && !serviceAccountKey) {
-    throw new Error("MINERVA_GOOGLE_SERVICE_ACCOUNT is required when MINERVA_GOOGLE_IMPERSONATED_USER is set");
-  }
-  if (!serviceAccountKey || !impersonatedUser) {
-    return undefined;
+  if (!impersonatedUser) {
+    throw new Error("MINERVA_GOOGLE_IMPERSONATED_USER is required");
   }
 
   const { client_email, private_key } = parseServiceAccountKey(serviceAccountKey);
