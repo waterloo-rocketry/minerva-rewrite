@@ -16,7 +16,7 @@ export async function getEvents(auth: OAuth2Client): Promise<calendar_v3.Schema$
   const calendar = google.calendar("v3");
   const getNextEvents = await calendar.events.list({
     auth: auth,
-    calendarId: environment.minervaGoogleCalendarId ?? "primary",
+    calendarId: environment.minervaGoogleCalendarId,
     eventTypes: ["default"],
     timeMin: currentTime.toISOString(),
     timeMax: next24Hours.toISOString(),
@@ -42,7 +42,7 @@ export async function attachMeetingLink(auth: OAuth2Client, event: CalendarEvent
 
   await google.calendar("v3").events.patch({
     auth: auth,
-    calendarId: environment.minervaGoogleCalendarId ?? "primary",
+    calendarId: environment.minervaGoogleCalendarId,
     eventId: event.id,
     // Attendees shouldn't get an email for Minerva's bookkeeping
     sendUpdates: "none",

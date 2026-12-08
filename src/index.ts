@@ -4,35 +4,26 @@ import registerListeners from "./listeners";
 import { createGoogleAuth, createMeetAuth } from "./utils/googleAuth";
 import { attachMeetingLink } from "./utils/googleCalendar";
 import { createMeetingSpace } from "./utils/googleMeet";
-import { generateMeetingLink } from "./utils/eventReminders";
-import { createMeetingLinkProvider, findExistingMeetingLink, MeetingLinkProvider } from "./utils/meetingLinks";
+import { createMeetingLinkProvider } from "./utils/meetingLinks";
 import scheduleTasks from "./scheduled";
 
 import { SlackLogger } from "./classes/SlackLogger";
 
-// Set up Google credentials: the service account if configured, otherwise the OAuth refresh token
+// Read Google Calendar as the service account
 const auth = createGoogleAuth({
   serviceAccountKey: environment.minervaGoogleServiceAccount,
   calendarId: environment.minervaGoogleCalendarId,
-  oauth: {
-    clientId: environment.googleAccountClient,
-    clientSecret: environment.googleAccountSecret,
-    redirectUri: environment.googleAccountOauthRedirect,
-    refreshToken: environment.googleAccountToken,
-  },
 });
 
-// Create Meet links for events without one if Meet is configured. Otherwise keep generating the default link
+// Create a Meet link for each event that doesn't have one
 const meetAuth = createMeetAuth({
   serviceAccountKey: environment.minervaGoogleServiceAccount,
   impersonatedUser: environment.minervaGoogleImpersonatedUser,
 });
-const getMeetingLink: MeetingLinkProvider = meetAuth
-  ? createMeetingLinkProvider(
-      () => createMeetingSpace(meetAuth),
-      (event, meetingLink) => attachMeetingLink(auth, event, meetingLink),
-    )
-  : async (event): Promise<string | undefined> => findExistingMeetingLink(event) ?? generateMeetingLink(event);
+const getMeetingLink = createMeetingLinkProvider(
+  () => createMeetingSpace(meetAuth),
+  (event, meetingLink) => attachMeetingLink(auth, event, meetingLink),
+);
 
 // Initialize app
 const app = new App({
